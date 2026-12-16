@@ -71,3 +71,145 @@
 .pfa-aura .pfa-aura-pass-delete:hover {
   color: var(--color-level-error, #b60000);
 }
+
+/* Save gate details show only once a save is chosen; the linger hint only while lingering. */
+.pfa-aura:not(.pfa-aura--gated) .pfa-aura-gated,
+.pfa-aura:not(.pfa-aura--lingering) .pfa-aura-lingering {
+  display: none;
+}
+
+.pfa-aura .pfa-aura-body select[data-field="save"],
+.pfa-aura .pfa-aura-body select[data-field="immunityUnit"] {
+  flex: 0 0 auto;
+}
+
+.pfa-aura .pfa-aura-body input[data-field="immunity"] {
+  flex: 0 0 5em;
+}
+
+/* ---- Save card (chat). Scoped under .pfa-gate-card. ---- */
+
+.pfa-gate-card .pfa-gate-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.pfa-gate-card .pfa-gate-header img {
+  width: 32px;
+  height: 32px;
+  border: none;
+  flex: 0 0 auto;
+}
+
+.pfa-gate-card .pfa-gate-header h3 {
+  margin: 0;
+  border: none;
+}
+
+.pfa-gate-card .pfa-gate-line {
+  margin: 0 0 4px;
+}
+
+.pfa-gate-card .pfa-gate-targets {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.pfa-gate-card .pfa-gate-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 0;
+}
+
+.pfa-gate-card [data-pfa-select] {
+  cursor: pointer;
+}
+
+.pfa-gate-card .pfa-gate-outcome {
+  font-style: italic;
+}
+
+.pfa-gate-card .pfa-gate-failed {
+  color: var(--color-level-error, #b60000);
+}
+
+.pfa-gate-card .pfa-gate-saved {
+  color: var(--color-level-success, #2e7d32);
+}
+
+.pfa-gate-card .pfa-gate-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.pfa-gate-card .pfa-gate-buttons button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* A long buff name is cut short; the tooltip has it whole. */
+.pfa-gate-card .pfa-gate-buttons button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Hands out (§16.8): the linked buff, or a drop target. ---- */
+
+.pfa-aura .pfa-aura-payload {
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  border: 1px dashed transparent;
+  border-radius: 3px;
+}
+
+.pfa-aura .pfa-aura-payload-row.pfa-aura-drop-hover .pfa-aura-payload {
+  border-color: var(--pf1-control-color, #782e22);
+}
+
+.pfa-aura .pfa-aura-payload-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pfa-aura .pfa-aura-payload-link img {
+  width: 24px;
+  height: 24px;
+  border: none;
+  flex: 0 0 auto;
+}
+
+.pfa-aura .pfa-aura-payload-empty {
+  font-style: italic;
+  color: var(--color-text-dark-secondary, #4b4a44);
+  border: 1px dashed var(--color-border-light-2, #999);
+  border-radius: 3px;
+  padding: 2px 8px;
+}
+
+.pfa-aura .pfa-aura-payload-missing,
+.pfa-aura .notes.pfa-aura-warn {
+  color: var(--color-level-error, #b60000);
+}
+
+.pfa-aura .pfa-aura-payload-clear {
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.pfa-aura .pfa-aura-payload-clear:hover {
+  color: var(--color-level-error, #b60000);
+}

@@ -57,17 +57,36 @@ export function resolveInfo(cfg, rollData) {
 }
 
 /**
+ * The emitting actor's uuid, from a child key: `<actor uuid>::<group>` for a group, otherwise
+ * the emitter's item uuid with its `.Item.<id>` taken off. No lookup, nothing stored, so no
+ * payload hash changes. DESIGN.md §15.10
+ */
+export function sourceActorUuidOf(childKey) {
+  const key = String(childKey ?? "");
+  if (!key) return null;
+  if (key.includes("::")) return key.split("::")[0];
+  const cut = key.lastIndexOf(".Item.");
+  return cut > 0 ? key.slice(0, cut) : null;
+}
+
+/**
  * Expose the values in a buff's own roll data: a child reads what was stamped on it, an emitter
  * resolves its rows against itself, so the same formula works on both.
+ *
+ * A child also names its emitter as `sourceActorUuid`, the key Buff Delivery stamps, so anything
+ * asking "who gave this effect" reads both the same way. DESIGN.md §15.10
  */
 function onGetRollData(doc, result) {
   if (!(doc instanceof Item) || doc.type !== "buff" || !result) return;
   try {
-    let info = doc.flags?.[MODULE_ID]?.[CHILD_FLAG]?.info;
+    const child = doc.flags?.[MODULE_ID]?.[CHILD_FLAG];
+    let info = child?.info;
     if (!info) {
       const cfg = read(doc);
       if (cfg?.data?.length) info = resolveInfo(cfg, result);
     }
+    const sourceActorUuid = child?.source ? sourceActorUuidOf(child.source) : null;
+    if (sourceActorUuid) info = { ...(info ?? {}), sourceActorUuid };
     if (!info || !Object.keys(info).length) return;
     result[INFO_KEY] = { ...info, ...(result[INFO_KEY] ?? {}) };
   } catch (err) {

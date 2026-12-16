@@ -24,21 +24,31 @@ function asItem(target) {
 
 export const api = {
   /**
-   * Set aura config on a buff. Partial — only the fields given are changed.
+   * Set aura config on a buff, feat, equipment, weapon or implant. Partial: only the fields
+   * given are changed.
    *
    *   game.pf1Auras.configure(item, { enabled: true, radius: "30", recipients: ["ally"] });
    *   game.pf1Auras.configure("Actor.abc.Item.def", { radius: "10 + @classes.paladin.level" });
    *
    * Fields: enabled, radius, recipients (["ally"|"enemy"|"neutral"] or "all"),
    * whileInactive, whileUnconscious, ignoreElevation, group,
-   * data ([{ name, formula }], read on copies as @sourceInfo.<name>; DESIGN.md §14).
+   * data ([{ name, formula }], read on copies as @sourceInfo.<name>; DESIGN.md §14),
+   * linger (copies stay after leaving, until their own duration ends),
+   * save ("" | "fort" | "ref" | "will"), saveDC (formula against the emitter),
+   * immunity (formula, blank = none) and immunityUnit ("round" | "minute" | "hour" | "day")
+   * for a passed save. DESIGN.md §15
+   * payload (buff uuid from a compendium or the Items directory, handed out instead of the
+   * item itself; required on anything but a buff) and includeSelf (the owner gets a copy too,
+   * only with a payload). DESIGN.md §16
+   *
+   *   game.pf1Auras.configure(feature, { enabled: true, radius: "10", payload: "Compendium.x.y.Item.z" });
    */
   configure: (target, partial) => config.write(asItem(target), partial),
 
-  /** Remove all aura config from a buff. */
+  /** Remove all aura config from an item. */
   clear: (target) => config.clear(asItem(target)),
 
-  /** Current stored config for a buff, merged over defaults. Null when it has none. */
+  /** Current stored config for an item, merged over defaults. Null when it has none. */
   read: (target) => config.read(asItem(target)),
 
   /** Recompute now and tell both lanes. */
@@ -74,7 +84,14 @@ export const api = {
     console.error(`${MODULE_ID} | ${emitters.size} emitter(s) on ${canvas.scene?.name ?? "no scene"}`);
     for (const e of emitters.values()) {
       const group = e.cfg.group ? `, group "${e.cfg.group}"` : "";
-      console.error(`  ${e.actor.name} :: ${e.item.name} — ${e.radius} ft, ${e.cfg.recipients.join("+")}${group}`);
+      const gate = e.cfg.save ? `, ${e.cfg.save} save` : "";
+      const linger = e.cfg.linger ? ", lingers" : "";
+      const payload = e.cfg.payload ? `, hands out ${fromUuidSync(e.cfg.payload)?.name ?? e.cfg.payload}` : "";
+      const self = e.cfg.includeSelf ? ", includes self" : "";
+      console.error(
+        `  ${e.actor.name} :: ${e.item.name} (${e.item.type}), ${e.radius} ft, ` +
+          `${e.cfg.recipients.join("+")}${group}${gate}${linger}${payload}${self}`
+      );
     }
 
     console.error(`${MODULE_ID} | ${map.size} actor(s) receiving`);

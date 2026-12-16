@@ -9,7 +9,8 @@
  * TOKEN, and an actor counts as in range when any of its tokens is.
  */
 
-import { read } from "./config.mjs";
+import { isEmitter, isLive, read } from "./config.mjs";
+import { AURA_FLAG, EMITTER_TYPES, MODULE_ID } from "./constants.mjs";
 import * as geometry from "./geometry.mjs";
 import * as settings from "./settings.mjs";
 
@@ -94,20 +95,46 @@ function gatherActors(scene) {
   return out;
 }
 
+/** An actor's items of every type that can carry an aura. DESIGN.md §16.4 */
+function* auraItems(actor) {
+  for (const type of EMITTER_TYPES) yield* actor.itemTypes[type] ?? [];
+}
+
+/** Where an item was copied from: PF1's supplement stamp, else Foundry's. */
+const compendiumSource = (item) => item.flags?.pf1?.source ?? item._stats?.compendiumSource ?? null;
+
+/**
+ * Buffs an actor's own auras hand out. An emitting buff that is one of them is the old way of
+ * granting the same aura (a supplement buff left over from before its feature emitted), and
+ * emitting both would give everyone two copies. DESIGN.md §16.11
+ */
+function handedOut(actor) {
+  const out = new Set();
+  for (const item of auraItems(actor)) {
+    const payload = item.flags?.[MODULE_ID]?.[AURA_FLAG]?.payload;
+    if (payload && isEmitter(item)) out.add(payload);
+  }
+  return out;
+}
+
 /**
  * Emitting auras on the scene, with their radius already resolved.
- * Roll data is built once per actor and the radius once per emitter — never per pair.
+ * Roll data is built once per actor and the radius once per emitter, never per pair.
+ * Live is PF1's own test, so a disabled feat or unequipped gear stops, as a switched-off buff
+ * does, unless Share while off is on. DESIGN.md §16.4
  */
 function gatherEmitters(actors) {
   const found = new Map();
 
   for (const { actor, tokens } of actors.values()) {
     let rollData = null;
+    const handed = handedOut(actor);
 
-    for (const item of actor.itemTypes.buff) {
+    for (const item of auraItems(actor)) {
+      if (!isEmitter(item)) continue;
       const cfg = read(item);
-      if (!cfg?.enabled || !cfg.radius) continue;
-      if (!item.system.active && !cfg.whileInactive) continue;
+      if (item.type === "buff" && !cfg.payload && handed.size && handed.has(compendiumSource(item))) continue;
+      if (!isLive(item) && !cfg.whileInactive) continue;
       if (!emitterViable(actor, cfg)) continue;
 
       rollData ??= actor.getRollData();
@@ -151,9 +178,11 @@ export function recompute() {
 
     for (const emitter of emitters.values()) {
       for (const [actorUuid, target] of actors) {
-        // The owner already has the emitting buff. DESIGN.md §6A.4
-        if (actorUuid === emitter.actor.uuid) continue;
-        if (!reaches(emitter, target)) continue;
+        // The owner already has an emitting buff. One handing out a linked buff reaches its
+        // owner only by Include self, with no range or relation test. DESIGN.md §6A.4, §16.7
+        if (actorUuid === emitter.actor.uuid) {
+          if (!emitter.cfg.includeSelf) continue;
+        } else if (!reaches(emitter, target)) continue;
         let set = next.get(actorUuid);
         if (!set) next.set(actorUuid, (set = new Set()));
         set.add(emitter.uuid);

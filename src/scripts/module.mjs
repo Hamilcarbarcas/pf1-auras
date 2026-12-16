@@ -9,6 +9,8 @@
 import { api } from "./api.mjs";
 import * as complete from "./apply-complete.mjs";
 import { MODULE_ID } from "./constants.mjs";
+import * as payloads from "./payloads.mjs";
+import * as saveGate from "./save-gate.mjs";
 import * as scheduler from "./scheduler.mjs";
 import * as settings from "./settings.mjs";
 import * as sourceInfo from "./source-info.mjs";
@@ -25,6 +27,8 @@ Hooks.once("init", () => {
     scheduler.registerApplier("complete", complete.apply);
     auraSection.registerHooks();
     sourceInfo.registerHooks();
+    saveGate.registerHooks();
+    payloads.registerHooks();
   } catch (err) {
     console.error(`${MODULE_ID} | setup failed:`, err);
     scheduler.setDormant(true);

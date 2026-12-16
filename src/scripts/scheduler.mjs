@@ -10,7 +10,7 @@
  * User#movingTokens and Token#movementAnimationPromise. DESIGN.md §6.2
  */
 
-import { isChild, isEmitter, read } from "./config.mjs";
+import { canEmit, isChild, isEmitter, isImmunity, read } from "./config.mjs";
 import * as geometry from "./geometry.mjs";
 import * as membership from "./membership.mjs";
 import { MODULE_ID } from "./constants.mjs";
@@ -206,27 +206,37 @@ export function registerHooks() {
   // sweep: it is cheap, and the per-lane diff absorbs a no-op result.
   Hooks.on("updateActor", (actor, change) => {
     if (change.system?.attributes?.hp === undefined) return;
-    if (!actor.itemTypes.buff.some((i) => isEmitter(i))) return;
+    if (!actor.items.some((i) => isEmitter(i))) return;
     markEmitters();
   });
 
-  // Aura config or buff activation changed. Children are skipped so the complete lane's own
-  // writes cannot retrigger the sweep - the feedback loop Aura Share had. DESIGN.md §3.3
+  // Aura config or an emitter's live state changed: a buff switched, a feat disabled, gear
+  // equipped. Children are skipped so the complete lane's own writes cannot retrigger the
+  // sweep - the feedback loop Aura Share had. DESIGN.md §3.3, §16.10
   const itemTouchesAuras = (item, change) => {
-    if (item?.type !== "buff" || !item.actor) return false;
+    if (!canEmit(item) || !item.actor) return false;
     if (isChild(item)) return false;
     // Config being added or removed right now: the item may not read as an aura yet, or
     // may have just stopped being one.
     if (change?.flags?.[MODULE_ID] !== undefined) return true;
-    // Otherwise ANY edit to an aura buff, not just activation - a child is a copy of it,
+    // Otherwise ANY edit to an aura item, not just activation - a child is a copy of it,
     // so a changed level, formula or description all have to reach the copies. The payload
     // hash absorbs an edit that changes nothing material, so over-triggering here is free.
     return !!read(item);
   };
 
+  // A copy or immunity ending (expired, switched off, deleted by hand) can leave a recipient in
+  // range owing a save or a fresh copy, so it is a reason to reconcile. The reconcile's own
+  // deletes are marked and skipped; its updates never switch anything off. DESIGN.md §15.9
+  const placedByUs = (item) => isChild(item) || isImmunity(item);
+
   Hooks.on("createItem", (item) => itemTouchesAuras(item) && markEmitters());
-  Hooks.on("deleteItem", (item) => itemTouchesAuras(item) && markEmitters());
-  Hooks.on("updateItem", (item, change) => itemTouchesAuras(item, change) && markEmitters());
+  Hooks.on("deleteItem", (item, options) => {
+    if (itemTouchesAuras(item) || (placedByUs(item) && !options?.pfaReconcile)) markEmitters();
+  });
+  Hooks.on("updateItem", (item, change) => {
+    if (itemTouchesAuras(item, change) || (placedByUs(item) && change?.system?.active === false)) markEmitters();
+  });
 
   // Nobody should start a turn missing an aura they should have. DESIGN.md §6.3
   Hooks.on("updateCombat", (_combat, change) => {
