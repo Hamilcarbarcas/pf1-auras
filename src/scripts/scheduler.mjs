@@ -198,7 +198,10 @@ export function registerHooks() {
   });
 
   Hooks.on("updateToken", (doc, change) => {
-    if (change.disposition !== undefined || change.elevation !== undefined) markGeometry(doc);
+    // A Level change usually moves elevation too, but not always.
+    if (change.disposition !== undefined || change.elevation !== undefined || change.level !== undefined) {
+      markGeometry(doc);
+    }
   });
 
   // HP only matters on an actor that actually emits something - otherwise every damage roll
@@ -247,6 +250,18 @@ export function registerHooks() {
     membership.reset();
     touched.clear();
     flushNow("canvasReady");
+  });
+
+  // With line of effect on, a wall or surface changing (a door opening, a wall drawn, a floor
+  // region edited) moves who an aura reaches. v14 plan AU-2
+  const onScene = (doc) => doc.parent?.id === canvas.scene?.id;
+  const lineOfEffect = (doc) => settings.get("lineOfEffect") && onScene(doc) && markEmitters();
+  for (const op of ["create", "update", "delete"]) {
+    Hooks.on(`${op}Wall`, lineOfEffect);
+    Hooks.on(`${op}Region`, lineOfEffect);
+  }
+  Hooks.on("updateSetting", (setting) => {
+    if (setting.key === `${MODULE_ID}.lineOfEffect`) flushNow("lineOfEffect");
   });
 
   Hooks.on("updateScene", (scene, change) => {

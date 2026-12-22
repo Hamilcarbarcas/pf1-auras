@@ -4,8 +4,8 @@
 
 ## Requirements
 
-- Foundry VTT v13
-- PF1e system v11
+- Foundry VTT v14
+- PF1e system v12.1
 
 ## Contents
 
@@ -88,6 +88,10 @@ script calls, status icons — because it *is* a buff.
 
 Copies are applied once token movement settles rather than mid-step, so walking through an
 aura and out the far side costs nothing at all.
+
+Range is measured in 3D, so on a scene with Levels an ally on the floor below is in range when
+the distance is. Walls and floors don't stop an aura unless **Auras blocked by walls and
+floors** is on (see [Settings](#settings)).
 
 If the emitting buff changes — the bard levels up, the aura improves — the copies are
 updated in place rather than removed and remade, so their duration keeps running.
@@ -237,6 +241,7 @@ side in one move is never in it, so it takes no entry damage and owes no save.
 | Setting | Default | |
 | --- | --- | --- |
 | Stop auras below 0 HP | off | Only for worlds without condition automation — see below |
+| Auras blocked by walls and floors | off | An aura reaches only creatures with nothing solid in between: a wall or floor that blocks movement stops it |
 | Settle delay | 200 ms | Wait after movement stops before applying auras |
 | Maximum settle wait | 5000 ms | Apply anyway, for tokens that never stop moving |
 | Aura edit delay | 100 ms | How quickly edits to an aura buff reach the copies |

@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+**Needs Foundry v14 and PF1 v12.1.** Copies already on actors are updated once at the first
+reconcile after the switch.
+
+### Added
+
+- **Auras blocked by walls and floors** world setting (off by default). When on, an aura reaches
+  only creatures with nothing solid in between: a wall that blocks movement, or a floor between
+  two Levels, stops it. Opening a door lets it through.
+
+### Changed
+
+- **Auras reach across Levels.** Range is the 3D distance, as before, whatever Level each token
+  is on.
+- **A change removed from the emitting buff also leaves its copies.** Before, an in-place update
+  could leave it behind.
+- The aura section on the item sheet stays in place when the Advanced tab redraws.
+
 ### Changed
 
 - **Aura save card buttons apply to the selected tokens** (2026-12-15, untested): **Apply**

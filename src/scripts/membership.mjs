@@ -12,6 +12,7 @@
 import { isEmitter, isLive, read } from "./config.mjs";
 import { AURA_FLAG, EMITTER_TYPES, MODULE_ID } from "./constants.mjs";
 import * as geometry from "./geometry.mjs";
+import { blocked } from "./line-of-effect.mjs";
 import * as settings from "./settings.mjs";
 
 const SECRET = CONST.TOKEN_DISPOSITIONS.SECRET;
@@ -148,12 +149,19 @@ function gatherEmitters(actors) {
   return found;
 }
 
-/** Is any token of `target` within `emitter`'s radius, and of a shared relation? */
+/**
+ * Is any token of `target` within `emitter`'s radius, and of a shared relation? Range is 3D
+ * distance across Levels too. With the line of effect setting on, walls and floors between
+ * the two also count.
+ */
 function reaches(emitter, target) {
+  const lineOfEffect = settings.get("lineOfEffect");
   for (const et of emitter.tokens) {
     for (const tt of target.tokens) {
       if (!relationMatches(et.disposition, tt.disposition, emitter.cfg.recipients)) continue;
-      if (geometry.inRange(et, tt, emitter.radius, { ignoreElevation: emitter.cfg.ignoreElevation })) return true;
+      if (!geometry.inRange(et, tt, emitter.radius, { ignoreElevation: emitter.cfg.ignoreElevation })) continue;
+      if (lineOfEffect && blocked(et, tt)) continue;
+      return true;
     }
   }
   return false;

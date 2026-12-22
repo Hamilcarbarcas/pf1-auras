@@ -13,6 +13,7 @@ import { makeCollapsible, setBadge } from "../../common/sheet/collapse.mjs";
 import { attachFormulaPreview } from "../../common/sheet/formula-preview.mjs";
 import { bindFields } from "../../common/sheet/field-bind.mjs";
 import { buildSaveAgainstRow } from "../../common/sheet/save-against.mjs";
+import { registerSheetSection } from "../../common/sheet/inject.mjs";
 
 const MARKER = "pfa-aura";
 const ICON = "fa-solid fa-circle-dot";
@@ -134,7 +135,7 @@ function saveMarkup(cfg) {
   const option = (value, label, selected) =>
     `<option value="${value}"${selected ? " selected" : ""}>${esc(label)}</option>`;
   const saves = [option("", t("PF1AURAS.Sheet.SaveNone"), !cfg.save)]
-    .concat(SAVES.map((s) => option(s, t(pf1.config.savingThrows[s]), cfg.save === s)))
+    .concat(SAVES.map((s) => option(s, t(pf1.config.savingThrows[s].label), cfg.save === s)))
     .join("");
   const units = IMMUNITY_UNITS.map((u) => option(u, t(pf1.config.timePeriods[u]), cfg.immunityUnit === u)).join("");
 
@@ -229,37 +230,30 @@ ${saveMarkup(cfg)}
 </div>`;
 }
 
-/** renderItemSheetPF handler. */
-export async function inject(sheet, html, options) {
-  const root = Array.isArray(html) ? html[0] : html instanceof jQuery ? html[0] : html;
-  const item = sheet.document;
-  if (!canEmit(item)) return;
+/** Markup for one sheet: the read-only face on a child, else the editor. */
+function render(app) {
+  const item = app.document;
+  if (isChild(item)) return childMarkup(item);
+  return editorMarkup(item, read(item) ?? normalize({}, DEFAULT_AURA));
+}
 
-  const tab = root?.querySelector('.tab[data-tab="advanced"]');
-  if (!tab) return;
+/** Listeners, previews, Save Against and the collapse, on the freshly inserted section. */
+function activate(app, section) {
+  const item = app.document;
 
-  const child = isChild(item);
-  // A child is read-only, so it renders even when the sheet isn't editable.
-  if (!child && !options?.editable) return;
-
-  const stored = read(item);
-  const cfg = stored ?? normalize({}, DEFAULT_AURA);
-
-  const holder = document.createElement("div");
-  holder.innerHTML = child ? childMarkup(item) : editorMarkup(item, cfg);
-  const section = holder.firstElementChild;
-  tab.append(section);
-
-  if (child) {
+  if (isChild(item)) {
     for (const link of section.querySelectorAll(`.${MARKER}-open`)) {
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        fromUuidSync(event.currentTarget.dataset.uuid)?.sheet?.render(true, { focus: true });
+        fromUuidSync(event.currentTarget.dataset.uuid)?.sheet?.render({ force: true, focus: true });
       });
     }
-    makeCollapsible(sheet, section, { key: "aura", marker: MARKER, configured: false });
+    makeCollapsible(app, section, { key: "aura", marker: MARKER, configured: false });
     return;
   }
+
+  const stored = read(item);
+  const cfg = stored ?? normalize({}, DEFAULT_AURA);
 
   const radiusInput = section.querySelector('[data-field="radius"]');
   const refreshPreview = attachFormulaPreview(radiusInput, item.getRollData(), {
@@ -311,7 +305,7 @@ export async function inject(sheet, html, options) {
   });
   if (againstRow) section.querySelector(`.${MARKER}-save-against-host`)?.append(againstRow);
 
-  makeCollapsible(sheet, section, {
+  makeCollapsible(app, section, {
     key: "aura",
     marker: MARKER,
     configured: !!stored?.enabled,
@@ -333,7 +327,7 @@ function wirePayload(item, section) {
 
   row.querySelector(`.${MARKER}-payload-link`)?.addEventListener("click", (event) => {
     event.preventDefault();
-    fromUuidSync(event.currentTarget.dataset.uuid)?.sheet?.render(true, { focus: true });
+    fromUuidSync(event.currentTarget.dataset.uuid)?.sheet?.render({ force: true, focus: true });
   });
 
   row.querySelector(`.${MARKER}-payload-clear`)?.addEventListener("click", (event) => {
@@ -400,10 +394,18 @@ function wirePassOn(item, section) {
   });
 }
 
+/**
+ * The section lives at the end of the Advanced part; the kit puts it back whenever that part is
+ * rebuilt. A child's read-only face shows on any sheet; the editor only where the user may edit,
+ * since a locked editor would only show values the user can't change.
+ */
 export function registerHooks() {
-  Hooks.on("renderItemSheetPF", (sheet, html, options) => {
-    inject(sheet, html, options).catch((err) =>
-      console.error(`${MODULE_ID} | aura sheet section failed:`, err)
-    );
+  registerSheetSection({
+    id: `${MODULE_ID}.aura`,
+    host: "item",
+    part: "advanced",
+    when: (app) => canEmit(app.document) && (isChild(app.document) || app.isEditable),
+    render,
+    activate,
   });
 }

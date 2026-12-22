@@ -114,5 +114,5 @@ export async function write(item, partial = {}) {
 /** Remove all aura config from an item. */
 export async function clear(item) {
   if (!(item instanceof Item)) throw new Error(`${MODULE_ID} | clear: target must be an Item.`);
-  return item.update({ [`flags.${MODULE_ID}.-=${AURA_FLAG}`]: null });
+  return item.update({ [`flags.${MODULE_ID}.${AURA_FLAG}`]: _del });
 }

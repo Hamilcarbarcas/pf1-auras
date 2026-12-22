@@ -63,6 +63,9 @@
   "PF1AURAS.Settings.hpFallback.Name": "Stop auras below 0 HP",
   "PF1AURAS.Settings.hpFallback.Hint": "Only for worlds without condition automation. Auras normally stop when the emitter is unconscious or dead.",
 
+  "PF1AURAS.Settings.lineOfEffect.Name": "Auras blocked by walls and floors",
+  "PF1AURAS.Settings.lineOfEffect.Hint": "An aura reaches only creatures with nothing solid in between: a wall or a floor that blocks movement stops it. Off: range alone decides.",
+
   "PF1AURAS.Settings.quietWindow.Name": "Settle delay (ms)",
   "PF1AURAS.Settings.quietWindow.Hint": "Wait this long after movement stops before applying full auras.",
 

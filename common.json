@@ -4,6 +4,7 @@
     "PREFIX": "pfa-"
   },
   "files": [
+    "sheet/inject.mjs",
     "sheet/collapse.mjs",
     "sheet/formula-preview.mjs",
     "sheet/field-bind.mjs",

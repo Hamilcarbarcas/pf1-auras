@@ -12,6 +12,10 @@ const DEFINITIONS = {
   // world where nothing sets them. DESIGN.md §10.2
   hpFallback: { type: Boolean, default: false },
 
+  // Line of effect: walls and floors that block movement also block auras. Off = range only.
+  // v14 plan AU-2
+  lineOfEffect: { type: Boolean, default: false },
+
   // Flush timings (DESIGN.md §6.3, §6.7). Milliseconds.
   quietWindow: { type: Number, default: 200, range: { min: 0, max: 2000, step: 50 } },
   settleCeiling: { type: Number, default: 5000, range: { min: 1000, max: 30000, step: 500 } },

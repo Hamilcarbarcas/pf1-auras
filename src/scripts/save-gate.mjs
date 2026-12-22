@@ -178,7 +178,7 @@ function againstText(gate) {
 }
 
 function saveLabel(type) {
-  return game.i18n.localize(pf1?.config?.savingThrows?.[type] ?? type);
+  return game.i18n.localize(pf1?.config?.savingThrows?.[type]?.label ?? type);
 }
 
 /** Human duration: "24 hours". */
@@ -423,7 +423,7 @@ export function registerHooks() {
   Hooks.on("renderChatMessageHTML", (message, html) => {
     const gate = gateOf(message);
     if (!gate) return;
-    const root = (html instanceof HTMLElement ? html : html?.[0])?.querySelector(".pfa-gate-card");
+    const root = html.querySelector(".pfa-gate-card");
     if (!root) return;
     draw(root, message, gate).catch((err) => console.error(`${MODULE_ID} | save card failed to draw:`, err));
   });

@@ -17,6 +17,9 @@ import * as gate from "./save-gate.mjs";
 import * as scheduler from "./scheduler.mjs";
 import { resolveInfo } from "./source-info.mjs";
 
+// The id-keyed records of a buff's data, replaced whole on an in-place update.
+const RECORDS = ["changes", "contextNotes", "scriptCalls"];
+
 // Writes are async while flushes are not, so a settle during an in-flight reconcile would
 // otherwise interleave and double-create.
 let running = false;
@@ -101,7 +104,8 @@ function resolvedCopy(emitter, rollData) {
     delete data._stats;
   }
 
-  for (const change of data.system.changes ?? []) {
+  // PF1 v12 keeps changes as a record keyed by id.
+  for (const change of Object.values(data.system.changes ?? {})) {
     if (change.formula) {
       change.formula = Roll.replaceFormulaData(String(change.formula), rollData, { missing: 0 });
     }
@@ -119,7 +123,6 @@ function resolvedCopy(emitter, rollData) {
 /** Stamp the child-only fields onto built data and hash it. */
 function finalize(data, { key, label, members, info, linger }) {
   data.name = label;
-  data.system.identifiedName = label;
   data.system.active = true;
   data.system.subType = "temp";
 
@@ -276,22 +279,18 @@ function clash(base, incoming, prefix = "") {
 }
 
 /**
- * Entries with repeated `_id`s re-keyed. PF1 keys item.changes and item.scriptCalls by id,
- * so a duplicate would silently replace another member's entry. The new id is derived, not
- * random, so the payload hash stays stable across flushes.
+ * Copy one member's record (changes, context notes or script calls, keyed by id in PF1 v12) into
+ * the group's, re-keying an id another member already used: the same key would replace that
+ * member's entry. The new id is derived, not random, so the payload hash stays stable across
+ * flushes. Changes and script calls also carry their id as `_id`, kept equal to the key.
  */
-function uniqueIds(entries, seen, salt) {
-  return entries.map((entry) => {
-    let id = entry._id;
-    if (id && seen.has(id)) {
-      let n = 0;
-      do id = (hash(`${salt}:${entry._id}:${n++}`) + "00000000").slice(0, 8);
-      while (seen.has(id));
-      entry = { ...entry, _id: id };
-    }
-    if (id) seen.add(id);
-    return entry;
-  });
+function mergeRecord(into, record, salt) {
+  for (const [key, entry] of Object.entries(record ?? {})) {
+    let id = key;
+    let n = 0;
+    while (id in into) id = (hash(`${salt}:${key}:${n++}`) + "00000000").slice(0, 8);
+    into[id] = id === key || !("_id" in entry) ? entry : { ...entry, _id: id };
+  }
 }
 
 function reportSplit(member, group, path) {
@@ -318,14 +317,15 @@ function buildGroup(key, members, rollDataFor) {
   const data = resolvedCopy(lead, rollDataFor(lead));
   const sys = data.system;
   sys.flags ??= {};
-  sys.changeFlags ??= {};
 
-  const changes = [];
-  const contextNotes = [];
-  const scriptCalls = [];
+  // Records keyed by id, and Sets (arrays in plain data), as PF1 v12 stores them.
+  const changes = {};
+  const contextNotes = {};
+  const scriptCalls = {};
   const conditions = new Set();
+  const booleanFlags = new Set(sys.flags.boolean ?? []);
+  const changeFlagSet = new Set(sys.changeFlags ?? []);
   const sections = [];
-  const ids = { changes: new Set(), scriptCalls: new Set() };
   const joined = [];
   const split = [];
   let info = {};
@@ -347,15 +347,15 @@ function buildGroup(key, members, rollDataFor) {
       }
 
       data.flags = foundry.utils.mergeObject(data.flags ?? {}, comparable(part.flags), { inplace: false });
-      sys.flags.boolean = { ...sys.flags.boolean, ...ps.flags?.boolean };
+      for (const flag of ps.flags?.boolean ?? []) booleanFlags.add(flag);
       sys.flags.dictionary = { ...sys.flags.dictionary, ...ps.flags?.dictionary };
-      for (const [flag, on] of Object.entries(ps.changeFlags ?? {})) if (on) sys.changeFlags[flag] = true;
+      for (const flag of ps.changeFlags ?? []) changeFlagSet.add(flag);
     }
 
     info = { ...info, ...partInfo };
-    changes.push(...uniqueIds(ps.changes ?? [], ids.changes, member.uuid));
-    scriptCalls.push(...uniqueIds(ps.scriptCalls ?? [], ids.scriptCalls, member.uuid));
-    contextNotes.push(...(ps.contextNotes ?? []));
+    mergeRecord(changes, ps.changes, member.uuid);
+    mergeRecord(scriptCalls, ps.scriptCalls, member.uuid);
+    mergeRecord(contextNotes, ps.contextNotes, member.uuid);
     for (const c of ps.conditions ?? []) conditions.add(c);
     sections.push(`<h3>${foundry.utils.escapeHTML(sourceOf(member).name)}</h3>${ps.description?.value ?? ""}`);
     joined.push(member.uuid);
@@ -365,6 +365,8 @@ function buildGroup(key, members, rollDataFor) {
   sys.contextNotes = contextNotes;
   sys.scriptCalls = scriptCalls;
   sys.conditions = [...conditions];
+  if (booleanFlags.size) sys.flags.boolean = [...booleanFlags];
+  if (changeFlagSet.size) sys.changeFlags = [...changeFlagSet];
   sys.description = { ...sys.description, value: sections.join("") };
 
   const built = finalize(data, {
@@ -515,14 +517,18 @@ async function reconcile(membershipMap, sweepEmitters) {
         // The update merges, so a pass-on value no longer given is removed explicitly.
         const child = foundry.utils.deepClone(data.flags[MODULE_ID][CHILD_FLAG]);
         for (const name of Object.keys(stored.info ?? {})) {
-          if (!(name in (child.info ?? {}))) (child.info ??= {})[`-=${name}`] = null;
+          if (!(name in (child.info ?? {}))) (child.info ??= {})[name] = _del;
         }
-        if (stored.linger && !child.linger) child["-=linger"] = null;
+        if (stored.linger && !child.linger) child.linger = _del;
+        // Records merge by key too, so a change, note or script call the parent no longer has
+        // would stay on the copy. Replacing the three records whole drops it.
+        const system = { ...data.system };
+        for (const field of RECORDS) if (field in system) system[field] = _replace(system[field]);
         updates.push({
           _id: current.id,
           name: data.name,
           img: data.img,
-          system: data.system,
+          system,
           [`flags.${MODULE_ID}.${CHILD_FLAG}`]: child,
         });
       }
